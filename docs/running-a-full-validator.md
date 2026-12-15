@@ -67,6 +67,7 @@ Configuring a node to participate in SCP and sign messages is a 3 step process c
 * create a keypair `stellar-core gen-seed`
 * add `NODE_SEED="SD7DN..."` to your configuration file
 * add `NODE_IS_VALIDATOR=true` to your configuration file
+* make sure the file holding `NODE_SEED` is only readable by the `stellar` user and group, and its directory is not accessible to other users: `sudo chmod 0640 /etc/stellar/stellar-core.cfg` (or `0600`) and `sudo chmod 0750 /etc/stellar`. The packages set these permissions on install, but check them if you copy the config elsewhere or recreate the file.
 
 You will most likely want to share the public portion of your keypair to other validator operators so that they can add your nodes to their quorum set. This is best achieved by publishing a [.well-known/stellar.toml](https://www.stellar.org/.well-known/stellar.toml) on your homedomain, you can also use it to share other aspects of your nodes configuration, such as history archive location, organisation name, etc.
 

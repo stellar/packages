@@ -27,6 +27,20 @@ case "$1" in
         --no-create-home --disabled-password --shell /bin/bash $ROLE;
     fi
 
+    # The config can hold NODE_SEED (the validator's secret signing key), so
+    # keep it private to the stellar user/group. This also covers either install
+    # order and upgrades (dpkg resets the packaged file to root:root 0644). It
+    # only removes group-write and all "other" permissions, so it is idempotent
+    # and never loosens a stricter admin-set mode.
+    if [ -d /etc/stellar ];then
+      chown stellar:stellar /etc/stellar
+      chmod g-w,o-rwx /etc/stellar
+      if [ -e /etc/stellar/stellar-core_postgres.cfg ];then
+        chown stellar:stellar /etc/stellar/stellar-core_postgres.cfg
+        chmod g-w,o-rwx /etc/stellar/stellar-core_postgres.cfg
+      fi
+    fi
+
     if [ -x /usr/bin/createuser ];then
       # create stellar role
 
