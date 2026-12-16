@@ -28,6 +28,11 @@ case $1 in
         --no-create-home --disabled-password --shell /bin/bash $ROLE;
     fi
     chown -R stellar:stellar /etc/stellar/ /var/lib/stellar/ /var/log/stellar/
+    # Configs in /etc/stellar can hold NODE_SEED (the validator's secret signing
+    # key), so keep them private to the stellar user/group. This only removes
+    # group-write and all "other" permissions, so it is idempotent, also fixes
+    # existing installs on upgrade, and never loosens a stricter admin-set mode.
+    chmod -R g-w,o-rwx /etc/stellar/
   ;;
   abort-upgrade|abort-remove|abort-deconfigure)
   ;;
