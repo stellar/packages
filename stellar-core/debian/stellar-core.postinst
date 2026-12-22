@@ -27,7 +27,19 @@ case $1 in
       adduser --system --group --quiet --home /var/lib/stellar \
         --no-create-home --disabled-password --shell /bin/bash $ROLE;
     fi
-    chown -R stellar:stellar /etc/stellar/ /var/lib/stellar/ /var/log/stellar/
+    chown -R stellar:stellar /var/lib/stellar/ /var/log/stellar/
+
+    # Configs can hold NODE_SEED, so start out closed to other users. Only on
+    # first install: after that the permissions are the operator's to manage.
+    if [ -z "$2" ];then
+      find /etc/stellar ! -type d -exec chown -h stellar:stellar {} +
+      chmod -R g-w,o-rwx /etc/stellar
+    fi
+
+    # The stellar user must not own or write to the directories: dpkg handles
+    # the conffiles in them as root (see the preinst).
+    find /etc/stellar -type d -exec chown -h root:stellar {} \; \
+      -exec chmod g+rx,go-w {} \;
   ;;
   abort-upgrade|abort-remove|abort-deconfigure)
   ;;

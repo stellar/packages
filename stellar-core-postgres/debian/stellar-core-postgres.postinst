@@ -27,6 +27,13 @@ case "$1" in
         --no-create-home --disabled-password --shell /bin/bash $ROLE;
     fi
 
+    # The config can hold NODE_SEED, so start out closed to other users. Only on
+    # first install: after that the permissions are the operator's to manage.
+    if [ -z "$2" ] && [ -f /etc/stellar/stellar-core_postgres.cfg ];then
+      chown stellar:stellar /etc/stellar/stellar-core_postgres.cfg
+      chmod g-w,o-rwx /etc/stellar/stellar-core_postgres.cfg
+    fi
+
     if [ -x /usr/bin/createuser ];then
       # create stellar role
 
