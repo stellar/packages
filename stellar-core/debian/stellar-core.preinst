@@ -5,18 +5,62 @@
 
 set -e
 
-# /etc/stellar must not be writable by the stellar user while dpkg handles the
-# conffiles in it: dpkg sets their owner and mode as root and follows symlinks.
-# This has to happen before unpacking, the postinst runs too late.
-secure_etc_stellar() {
-  # nothing to do on a host without the stellar user
-  if [ ! -d /etc/stellar ] || ! getent group stellar > /dev/null ;then
+# dpkg installs the config files in /etc/stellar as root, and follows symlinks
+# when it sets their owner and mode. The stellar user normally owns the
+# directory, so take it away until dpkg is done. The postinst gives it back.
+ETC_STATE=/run/stellar-etc-state
+
+# Can the stellar user replace $1, or a directory on the way to it?
+stellar_controls() {
+  path="$1"
+  while [ "$path" != / ];do
+    path="$(dirname "$path")"
+    if [ "$(stat -c %U "$path" 2> /dev/null)" = stellar ] \
+      || runuser -u stellar -- test -w "$path" ;then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# dpkg also follows a config file that is itself a symlink. Keep the link if it
+# leads straight to a place the stellar user can't change. Otherwise replace it
+# with a copy, read as the stellar user so it can't expose anyone else's files.
+check_symlink() {
+  link="$(readlink "$1")"
+  case "$link" in
+    /*) ;;
+    *) link="$(dirname "$1")/$link" ;;
+  esac
+  target="$(readlink -m "$1")"
+  if [ "$(realpath -ms "$link")" = "$target" ] && ! stellar_controls "$target" ;then
     return 0
   fi
 
-  # find visits a directory before its contents, so each level is locked first
-  find /etc/stellar -type d -exec chown -h root:stellar {} \; \
-    -exec chmod g+rx,go-w {} \;
+  copy="$(mktemp /etc/stellar/.conffile.XXXXXX)"
+  if timeout 10 runuser -u stellar -- head -c 1048576 "$1" > "$copy" 2> /dev/null ;then
+    chown stellar:stellar "$copy"
+    chmod 0640 "$copy"
+    mv -f "$copy" "$1"
+    echo "Replaced symlink $1 with a copy of $target, which the stellar user can change" >&2
+  else
+    rm -f "$copy" "$1"
+    echo "Removed symlink $1: could not read $target as the stellar user" >&2
+  fi
+}
+
+lock_etc_stellar() {
+  if [ ! -d /etc/stellar ] || ! getent passwd stellar > /dev/null \
+    || ! getent group stellar > /dev/null ;then
+    return 0
+  fi
+
+  # another package in the same run may have locked it already
+  if [ ! -f "$ETC_STATE" ];then
+    stat -c '%u:%g %a' /etc/stellar > "$ETC_STATE"
+  fi
+  chown root:stellar /etc/stellar
+  chmod g+rx,go-w /etc/stellar
 
   # dpkg unpacks this package's control files next to this script
   conffiles="$(dirname "$0")/conffiles"
@@ -25,8 +69,7 @@ secure_etc_stellar() {
       case "$conffile" in
         /etc/stellar/*)
           if [ -L "$conffile" ];then
-            echo "Removing symlink $conffile -> $(readlink "$conffile"): packaged config files must be regular files" >&2
-            rm -f "$conffile"
+            check_symlink "$conffile" < /dev/null
           fi
         ;;
       esac
@@ -36,7 +79,7 @@ secure_etc_stellar() {
 
 case "$1" in
   install|upgrade)
-    secure_etc_stellar
+    lock_etc_stellar
   ;;
 esac
 
