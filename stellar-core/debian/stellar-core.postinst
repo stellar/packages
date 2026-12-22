@@ -19,23 +19,6 @@ set -e
 
 ROLE=stellar;
 
-# Give /etc/stellar back after the preinst locked it. If dpkg still has to
-# install the config files of another package, leave that to its postinst.
-ETC_STATE=/var/lib/misc/stellar-etc-state
-unlock_etc_stellar() {
-  if dpkg-query -W -f '${Package} ${db:Status-Status}\n' stellar-core \
-    stellar-core-postgres stellar-captive-core 2> /dev/null \
-    | grep -v "^$DPKG_MAINTSCRIPT_PACKAGE " | grep -q ' unpacked$' ;then
-    return 0
-  fi
-  if [ -f "$ETC_STATE" ];then
-    read -r owner mode < "$ETC_STATE"
-    chown "$owner" /etc/stellar
-    chmod "$mode" /etc/stellar
-    rm -f "$ETC_STATE"
-  fi
-}
-
 case $1 in
   configure)
     # create the stellar user/group
@@ -45,16 +28,13 @@ case $1 in
         --no-create-home --disabled-password --shell /bin/bash $ROLE;
     fi
     chown -R stellar:stellar /var/lib/stellar/ /var/log/stellar/
+    # The files in /etc/stellar are the stellar user's, the directory is root's
     find /etc/stellar -mindepth 1 -maxdepth 1 ! -name '*.dpkg-new' \
       -exec chown -Rh stellar:stellar {} +
-    # the directory itself goes to the stellar user when it is unlocked
-    if [ -f "$ETC_STATE" ];then
-      read -r owner mode < "$ETC_STATE"
-    else
-      mode="$(stat -c %a /etc/stellar)"
+    if ! runuser -u stellar -- test -r /etc/stellar -a -x /etc/stellar ;then
+      chgrp stellar /etc/stellar
+      chmod g+rx /etc/stellar
     fi
-    echo "stellar:stellar $mode" > "$ETC_STATE"
-    unlock_etc_stellar
   ;;
   abort-upgrade|abort-remove|abort-deconfigure)
   ;;
