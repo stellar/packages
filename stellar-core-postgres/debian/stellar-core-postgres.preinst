@@ -8,7 +8,7 @@ set -e
 # dpkg installs the config files in /etc/stellar as root, and follows symlinks
 # when it sets their owner and mode. The stellar user normally owns the
 # directory, so take it away until dpkg is done. The postinst gives it back.
-ETC_STATE=/run/stellar-etc-state
+ETC_STATE=/var/lib/misc/stellar-etc-state
 
 # Can the stellar user replace $1, or a directory on the way to it?
 stellar_controls() {
