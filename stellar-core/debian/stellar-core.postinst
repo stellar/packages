@@ -27,7 +27,14 @@ case $1 in
       adduser --system --group --quiet --home /var/lib/stellar \
         --no-create-home --disabled-password --shell /bin/bash $ROLE;
     fi
-    chown -R stellar:stellar /etc/stellar/ /var/lib/stellar/ /var/log/stellar/
+    chown -R stellar:stellar /var/lib/stellar/ /var/log/stellar/
+    # The files in /etc/stellar are the stellar user's, the directory is root's
+    find /etc/stellar -mindepth 1 -maxdepth 1 ! -name '*.dpkg-new' \
+      -exec chown -Rh stellar:stellar {} +
+    if ! runuser -u stellar -- test -r /etc/stellar -a -x /etc/stellar ;then
+      chgrp stellar /etc/stellar
+      chmod g+rx /etc/stellar
+    fi
   ;;
   abort-upgrade|abort-remove|abort-deconfigure)
   ;;

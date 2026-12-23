@@ -13,6 +13,9 @@ case "$1" in
       --divert /etc/default/stellar-horizon.orig /etc/default/stellar-horizon
   ;;
 
+  upgrade|failed-upgrade|abort-upgrade)
+  ;;
+
   *)
     echo "postrm called with unknown argument \`$1'" >&2
     exit 1
