@@ -29,7 +29,7 @@
 
 The `stellar` user can read `/etc/stellar`, but can't create, rename or delete files in it. The config files in it still belong to `stellar`.
 
-If `stellar-core` keeps its database, buckets or logs there, the upgrade stops, lists them, and `stellar-core` keeps running the old version. To continue, move them all. `stellar-core` also needs the second database file next to the main one, for example `stellar-misc.db`, so move every `.db` file:
+If `stellar-core` keeps its database, buckets or logs there, the upgrade stops, lists them, and `stellar-core` stays on the old version. Old files that `stellar-core` no longer uses stop it too. To continue, move them all. `stellar-core` also needs the second database file next to the main one, for example `stellar-misc.db`, so move every `.db` file:
 
 ```
 # sudo systemctl stop stellar-core

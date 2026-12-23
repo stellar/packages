@@ -10,14 +10,19 @@ set -e
 # dpkg works in it. Older versions gave it to the stellar user.
 
 # Print where core keeps its database, buckets or logs if that is in
-# /etc/stellar: from its config, and from the files its processes have open.
+# /etc/stellar: from its config, from the files its processes have open, and from
+# the files themselves, as paths in the config can be relative.
 data_in_etc_stellar() {
   cfg=/etc/stellar/stellar-core.cfg
   if [ -f "$cfg" ];then
     grep -E '^[[:space:]]*(DATABASE[[:space:]]*=[[:space:]]*.sqlite3:|(BUCKET_DIR|LOG_FILE)_PATH[[:space:]]*=).*/etc/stellar/' "$cfg" || true
   fi
-  find /proc/[0-9]*/fd -user stellar -lname '/etc/stellar/*' -printf '%l\n' \
-    2> /dev/null | sort -u
+  {
+    find /proc/[0-9]*/fd -user stellar -lname '/etc/stellar/*' -printf '%l\n' \
+      2> /dev/null || true
+    find /etc/stellar/ -mindepth 1 -maxdepth 1 \( -type d -name buckets \
+      -o -type f \( -name '*.db' -o -name '*.log' \) \)
+  } | sort -u
 }
 
 # Can the stellar user replace $1, or a directory on the way to it?
